@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1d4ed8">
+  <title>Tanishvi · Submit product</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='26' font-size='26'%3E📥%3C/text%3E%3C/svg%3E">
+  <!-- Tailwind + Alpine via CDN; no build step. -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <style>
+    /* Bigger touch targets on phones — 44px is iOS's recommended minimum. */
+    .tap { min-height: 44px; }
+    [x-cloak] { display: none !important; }
+    /* Smooth-ish chip toggle animation when staff selects ages/colors. */
+    .chip { transition: all 0.08s ease-out; }
+    .chip:active { transform: scale(0.96); }
+    /* Banner pulse when the copy succeeds so it doesn't look frozen. */
+    @keyframes copyPulse {
+      0%, 100% { background-color: rgba(34,197,94,0.12); }
+      30% { background-color: rgba(34,197,94,0.3); }
+    }
+    .copy-pulse { animation: copyPulse 0.7s ease-out; }
+  </style>
+</head>
+<body class="bg-slate-50 text-gray-900" x-data="form()" x-init="init()" x-cloak>
+
+<header class="bg-blue-700 text-white px-4 py-3 sticky top-0 z-10 shadow">
+  <div class="flex items-center justify-between">
+    <div>
+      <h1 class="text-lg font-semibold">📥 Tanishvi submitter</h1>
+      <p class="text-xs text-blue-200">Build a caption → paste into Telegram with photos.</p>
+    </div>
+    <button type="button"
+            @click="newBatch()"
+            class="tap text-xs bg-blue-800 hover:bg-blue-900 rounded px-3 py-1.5 font-medium">
+      🆕 New batch
+    </button>
+  </div>
+</header>
+
+<main class="max-w-xl mx-auto px-3 py-3 space-y-4 pb-32">
+
+  <!-- ── Submission ID badge ─────────────────────────────────────── -->
+  <div class="bg-white rounded-lg shadow border border-gray-200 px-3 py-2 flex items-center justify-between">
+    <div>
+      <div class="text-[10px] uppercase tracking-wider text-gray-500">Submission ID</div>
+      <div class="font-mono text-lg font-semibold" x-text="submissionId"></div>
+    </div>
+    <div class="text-xs text-gray-500 text-right max-w-[12rem]">
+      Quote this if you need to reference this submission later.
+    </div>
+  </div>
+
+  <!-- ── Intent ──────────────────────────────────────────────────── -->
+  <section class="bg-white rounded-lg shadow border border-gray-200 p-3">
+    <div class="text-[10px] uppercase tracking-wider text-gray-500 mb-2">Intent</div>
+    <div class="grid grid-cols-2 gap-2">
+      <button type="button" class="tap chip rounded border px-3 py-2 text-sm"
+              :class="intent === 'new' ? 'bg-blue-50 border-blue-500 text-blue-800 font-semibold' : 'border-gray-300'"
+              @click="intent = 'new'">
+        🆕 New product
+      </button>
+      <button type="button" class="tap chip rounded border px-3 py-2 text-sm"
+              :class="intent === 'add' ? 'bg-blue-50 border-blue-500 text-blue-800 font-semibold' : 'border-gray-300'"
+              @click="intent = 'add'">
+        📦 Add to existing
+      </button>
+    </div>
+  </section>
+
+  <!-- ── Gender ──────────────────────────────────────────────────── -->
+  <section class="bg-white rounded-lg shadow border border-gray-200 p-3">
+    <div class="text-[10px] uppercase tracking-wider text-gray-500 mb-2">Gender</div>
+    <div class="grid grid-cols-3 gap-2">
+      <template x-for="g in ['Girls', 'Boys', 'Unisex']" :key="g">
+        <button type="button" class="tap chip rounded border px-3 py-2 text-sm"
+                :class="gender === g ? 'bg-pink-50 border-pink-500 text-pink-800 font-semibold' : 'border-gray-300'"
+                @click="gender = g" x-text="g"></button>
+      </template>
+    </div>
+  </section>
+
+  <!-- ── Category ─────────────────────────────────────────────────── -->
+  <section class="bg-white rounded-lg shadow border border-gray-200 p-3">
+    <div class="text-[10px] uppercase tracking-wider text-gray-500 mb-2">Category</div>
+    <div class="grid grid-cols-3 gap-1.5">
+      <template x-for="c in CATEGORIES" :key="c">
+        <button type="button" class="tap chip rounded border px-1 py-1.5 text-xs"
+                :class="category === c ? 'bg-indigo-50 border-indigo-500 text-indigo-800 font-semibold' : 'border-gray-300'"
+                @click="category = c" x-text="c"></button>
+      </template>
+    </div>
+  </section>
+
+  <!-- ── Ages (multi) ─────────────────────────────────────────────── -->
+  <section class="bg-white rounded-lg shadow border border-gray-200 p-3">
+    <div class="flex items-baseline justify-between mb-2">
+      <div class="text-[10px] uppercase tracking-wider text-gray-500">Ages (tap multiple)</div>
+      <button type="button" @click="ages = []" class="text-xs text-blue-700 underline">clear</button>
+    </div>
+    <div class="grid grid-cols-5 gap-1.5">
+      <template x-for="a in AGES" :key="a">
+        <button type="button" class="tap chip rounded border px-1 py-1.5 text-xs font-mono"
+                :class="ages.includes(a) ? 'bg-emerald-50 border-emerald-500 text-emerald-800 font-bold' : 'border-gray-300'"
+                @click="toggle('ages', a)" x-text="a"></button>
+      </template>
+    </div>
+  </section>
+
+  <!-- ── Colors (multi) ───────────────────────────────────────────── -->
+  <section class="bg-white rounded-lg shadow border border-gray-200 p-3">
+    <div class="flex items-baseline justify-between mb-2">
+      <div class="text-[10px] uppercase tracking-wider text-gray-500">Colors (tap or type)</div>
+      <button type="button" @click="colors = []; colorInput=''" class="text-xs text-blue-700 underline">clear</button>
+    </div>
+    <div class="grid grid-cols-4 gap-1.5 mb-2">
+      <template x-for="c in COLOR_PRESETS" :key="c">
+        <button type="button" class="tap chip rounded border px-1 py-1.5 text-xs"
+                :class="colors.includes(c) ? 'bg-amber-50 border-amber-500 text-amber-800 font-semibold' : 'border-gray-300'"
+                @click="toggle('colors', c)" x-text="c"></button>
+      </template>
+    </div>
+    <div class="flex gap-2">
+      <input type="text" inputmode="text" autocomplete="off"
+             placeholder="add custom color & press +"
+             class="tap flex-1 border border-gray-300 rounded px-2 py-1.5 text-sm"
+             x-model="colorInput"
+             @keydown.enter.prevent="addCustomColor()">
+      <button type="button" @click="addCustomColor()"
+              class="tap bg-amber-600 text-white rounded px-3 text-sm font-medium">+</button>
+    </div>
+    <div class="mt-2 flex flex-wrap gap-1" x-show="colors.length > 0">
+      <template x-for="c in colors" :key="c">
+        <span class="inline-flex items-center bg-amber-100 text-amber-900 rounded-full px-2 py-0.5 text-xs">
+          <span x-text="c"></span>
+          <button type="button" class="ml-1 text-amber-700"
+                  @click="colors = colors.filter(x => x !== '__C__'.replace('__C__', '') + '' || x !== c); colors = colors.filter(x => x !== c)">×</button>
+        </span>
+      </template>
+    </div>
+  </section>
+
+  <!-- ── Prices + stock ───────────────────────────────────────────── -->
+  <section class="bg-white rounded-lg shadow border border-gray-200 p-3 grid grid-cols-3 gap-2">
+    <label class="flex flex-col text-xs">
+      <span class="text-[10px] uppercase tracking-wider text-gray-500">MRP ₹</span>
+      <input type="number" inputmode="numeric" min="0" step="1" class="tap border border-gray-300 rounded px-2 py-1.5 text-sm font-mono" x-model="mrp" placeholder="999">
+    </label>
+    <label class="flex flex-col text-xs">
+      <span class="text-[10px] uppercase tracking-wider text-gray-500">Sell ₹</span>
+      <input type="number" inputmode="numeric" min="0" step="1" class="tap border border-gray-300 rounded px-2 py-1.5 text-sm font-mono" x-model="sell" placeholder="399">
+    </label>
+    <label class="flex flex-col text-xs">
+      <span class="text-[10px] uppercase tracking-wider text-gray-500">Stock / variant</span>
+      <input type="number" inputmode="numeric" min="0" step="1" class="tap border border-gray-300 rounded px-2 py-1.5 text-sm font-mono" x-model="stock" placeholder="1">
+    </label>
+  </section>
+
+  <!-- ── Notes ────────────────────────────────────────────────────── -->
+  <section class="bg-white rounded-lg shadow border border-gray-200 p-3">
+    <label class="flex flex-col text-xs">
+      <span class="text-[10px] uppercase tracking-wider text-gray-500 mb-1">Notes (optional)</span>
+      <textarea rows="2" class="tap border border-gray-300 rounded px-2 py-1.5 text-sm" x-model="notes" placeholder="cotton, fall-collection 2026, etc."></textarea>
+    </label>
+  </section>
+
+  <!-- ── Caption preview ──────────────────────────────────────────── -->
+  <section class="bg-slate-900 text-white rounded-lg p-3 shadow">
+    <div class="text-[10px] uppercase tracking-wider text-slate-400 mb-1">Caption preview</div>
+    <pre class="font-mono text-sm whitespace-pre-wrap break-words" x-text="caption()"></pre>
+    <div class="text-xs text-slate-400 mt-2" x-show="variantCount() > 0">
+      Expands to <b x-text="variantCount()"></b> variant(s):
+      <span x-text="(ages.length || 1) + ' age(s) × ' + (colors.length || 1) + ' color(s)'"></span>
+    </div>
+    <div class="text-xs text-red-300 mt-2" x-show="missingFields().length > 0">
+      Still need: <b x-text="missingFields().join(', ')"></b>
+    </div>
+  </section>
+
+</main>
+
+<!-- ── Sticky bottom action bar — primary CTA in thumb range ───── -->
+<div class="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 shadow-lg p-3">
+  <div class="max-w-xl mx-auto flex gap-2 items-center">
+    <button type="button"
+            class="tap flex-1 bg-blue-700 text-white rounded-lg px-4 py-3 text-base font-semibold disabled:opacity-50 transition"
+            :class="copied ? 'copy-pulse' : ''"
+            @click="copyCaption()"
+            :disabled="!canCopy()">
+      <span x-show="!copied">📋 Copy caption</span>
+      <span x-show="copied">✓ Copied — open Telegram, paste, attach photos</span>
+    </button>
+  </div>
+  <p class="max-w-xl mx-auto text-xs text-gray-500 mt-2 text-center">
+    1. Tap copy · 2. Switch to Telegram · 3. Start a new message · 4. Paste caption · 5. Attach 1–10 photos · 6. Send
+  </p>
+</div>
+
+<script>
+function form() {
+  return {
+    // Vocabulary inlined so the page works fully offline once loaded.
+    CATEGORIES: [
+      'T-Shirts','Pants','Shirts','Frocks','Hoodies','Shorts','Sets',
+      'Innerwear','Accessories','Palazzos','Clothing','Tops','Leggings',
+      'Footwear','Jeans','Rompers & Jumpsuits','Skirts','Jabalas',
+      'Bottomwear','Jackets','Towels','Ethnic Wear','Party Wear',
+    ],
+    AGES: [
+      '0-3m','3-6m','6-9m','9-12m','12-18m','18-24m','2y',
+      '3y','4y','5y','6y','7y','8y',
+      '9y','10y','11y','12y','13y','14y','15y','16y',
+    ],
+    COLOR_PRESETS: [
+      'Red','Blue','Pink','White','Black','Green','Yellow','Orange',
+      'Navy','Beige','Grey','Multicolor',
+    ],
+
+    // Submission state
+    submissionId: '',
+    intent: 'new',
+    gender: '',
+    category: '',
+    ages: [],
+    colors: [],
+    colorInput: '',
+    mrp: '',
+    sell: '',
+    stock: '1',
+    notes: '',
+    copied: false,
+    _copyResetTimer: null,
+
+    init() {
+      this.submissionId = this._genId();
+      // Sticky product-level fields between batches via localStorage.
+      // Variant fields (ages, colors, stock-count beyond the default)
+      // are NOT sticky — those change per stack.
+      try {
+        const saved = JSON.parse(localStorage.getItem('tanishvi-sticky') || '{}');
+        if (saved.gender) this.gender = saved.gender;
+        if (saved.category) this.category = saved.category;
+        if (saved.mrp) this.mrp = saved.mrp;
+        if (saved.sell) this.sell = saved.sell;
+        if (saved.intent) this.intent = saved.intent;
+      } catch (_) {}
+      this.$watch('gender', () => this._persist());
+      this.$watch('category', () => this._persist());
+      this.$watch('mrp', () => this._persist());
+      this.$watch('sell', () => this._persist());
+      this.$watch('intent', () => this._persist());
+    },
+    _persist() {
+      try {
+        localStorage.setItem('tanishvi-sticky', JSON.stringify({
+          gender: this.gender, category: this.category,
+          mrp: this.mrp, sell: this.sell, intent: this.intent,
+        }));
+      } catch (_) {}
+    },
+    _genId() {
+      // 5-char base36 ID; used to reference this submission later.
+      const chars = 'abcdefghijkmnopqrstuvwxyz23456789'; // skip 0/o/1/l/I
+      let out = '';
+      for (let i = 0; i < 5; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return out;
+    },
+    newBatch() {
+      // Generate fresh ID, clear variant-level fields, keep product-level.
+      this.submissionId = this._genId();
+      this.ages = [];
+      this.colors = [];
+      this.colorInput = '';
+      this.notes = '';
+      this.copied = false;
+    },
+    toggle(field, value) {
+      const arr = this[field];
+      const i = arr.indexOf(value);
+      if (i >= 0) arr.splice(i, 1);
+      else arr.push(value);
+    },
+    addCustomColor() {
+      const c = (this.colorInput || '').trim();
+      if (!c) return;
+      // Title-case so "red" + "Red" don't dup. Defensive.
+      const titled = c.charAt(0).toUpperCase() + c.slice(1).toLowerCase();
+      if (!this.colors.includes(titled)) this.colors.push(titled);
+      this.colorInput = '';
+    },
+    variantCount() {
+      const a = Math.max(1, this.ages.length);
+      const c = Math.max(1, this.colors.length);
+      return a * c;
+    },
+    missingFields() {
+      const m = [];
+      if (!this.gender) m.push('gender');
+      if (!this.category) m.push('category');
+      if (this.ages.length === 0) m.push('age(s)');
+      if (this.colors.length === 0) m.push('color(s)');
+      if (this.intent === 'new') {
+        if (!this.mrp) m.push('MRP');
+        if (!this.sell) m.push('sell price');
+      }
+      return m;
+    },
+    canCopy() {
+      return this.missingFields().length === 0;
+    },
+    caption() {
+      // Format:
+      //   🆕 #SUB-xxxxx intent: Gender Category age(s) Color(s) ₹MRP/Sell stock=N // notes
+      // Comma-separated lists for ages/colors.
+      const icon = this.intent === 'new' ? '🆕' : '📦';
+      const parts = [
+        `${icon} #SUB-${this.submissionId}`,
+        `${this.intent}:`,
+      ];
+      if (this.gender) parts.push(this.gender);
+      if (this.category) parts.push(this.category);
+      if (this.ages.length) parts.push(this.ages.join(','));
+      if (this.colors.length) parts.push(this.colors.join(','));
+      if (this.mrp || this.sell) {
+        parts.push(`₹${this.mrp || '?'}/${this.sell || '?'}`);
+      }
+      const stockN = parseInt(this.stock || '1', 10);
+      if (stockN && stockN !== 1) parts.push(`stock=${stockN}`);
+      let s = parts.join(' ');
+      if (this.notes && this.notes.trim()) {
+        s += ` // ${this.notes.trim()}`;
+      }
+      return s;
+    },
+    async copyCaption() {
+      const text = this.caption();
+      let ok = false;
+      try {
+        // Modern clipboard API; requires https origin.
+        await navigator.clipboard.writeText(text);
+        ok = true;
+      } catch (_) {
+        // Legacy fallback for older Android Chrome / webview shells.
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          ok = true;
+        } catch (_e2) {
+          alert('Copy failed — long-press the caption preview to copy manually.');
+        }
+      }
+      if (!ok) return;
+      this.copied = true;
+      clearTimeout(this._copyResetTimer);
+      this._copyResetTimer = setTimeout(() => { this.copied = false; }, 2500);
+    },
+  };
+}
+</script>
+</body>
+</html>
